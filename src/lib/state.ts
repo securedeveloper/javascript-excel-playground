@@ -11,6 +11,8 @@ export interface ReadSettings {
   formulas: boolean;
   dates: "date" | "serial";
   richText: "runs" | "plain";
+  /** Also return the stored `<v>` text of number and date cells as `cell.rawText`. */
+  rawText: boolean;
   /** 0 = no limit. */
   maxRows: number;
   /** Locale for displayed (number-formatted) text in the grid. */
@@ -19,10 +21,14 @@ export interface ReadSettings {
 
 export interface CsvParseSettings {
   delimiter: Delimiter;
+  /** For delimiter "auto": the characters to choose from, in order, separated by spaces ("tab" is TAB). Empty = the built-in set. */
+  delimiterCandidates: string;
   inferTypes: boolean;
   skipEmptyLines: boolean;
   mode: "lenient" | "strict";
   encoding: string;
+  /** Warnings kept before the cap applies; 0 = the library default (1,000). */
+  maxWarnings: number;
 }
 
 export interface CsvWriteSettings {
@@ -64,8 +70,8 @@ export interface Settings {
 
 export const LOCALES = ["en-US", "en-GB", "de-DE", "fr-FR", "ja-JP"] as const;
 
-export const DEFAULT_READ: ReadSettings = { styles: true, formulas: true, dates: "date", richText: "runs", maxRows: 0, locale: "en-US" };
-export const DEFAULT_CSV_PARSE: CsvParseSettings = { delimiter: "auto", inferTypes: true, skipEmptyLines: false, mode: "lenient", encoding: "utf-8" };
+export const DEFAULT_READ: ReadSettings = { styles: true, formulas: true, dates: "date", richText: "runs", rawText: false, maxRows: 0, locale: "en-US" };
+export const DEFAULT_CSV_PARSE: CsvParseSettings = { delimiter: "auto", delimiterCandidates: "", inferTypes: true, skipEmptyLines: false, mode: "lenient", encoding: "utf-8", maxWarnings: 0 };
 export const DEFAULT_CSV_WRITE: CsvWriteSettings = { delimiter: ",", newline: "\r\n", quote: "auto", bom: true, escapeFormulas: true };
 export const DEFAULT_WRITE: WriteSettings = {
   sheetName: "Dataset",
@@ -173,15 +179,18 @@ export function decodeSettings(query: string, defaults: Settings): Settings {
       formulas: bool(r.formulas, D.read.formulas),
       dates: pick(r.dates, ["date", "serial"] as const, D.read.dates),
       richText: pick(r.richText, ["runs", "plain"] as const, D.read.richText),
+      rawText: bool(r.rawText, D.read.rawText),
       maxRows,
       locale: pick(r.locale, LOCALES as readonly string[], D.read.locale),
     },
     csvParse: {
       delimiter: pick(cp.delimiter, ["auto", ",", ";", "\t", "|"] as const, D.csvParse.delimiter),
+      delimiterCandidates: typeof cp.delimiterCandidates === "string" && cp.delimiterCandidates.length <= 100 ? cp.delimiterCandidates : D.csvParse.delimiterCandidates,
       inferTypes: bool(cp.inferTypes, D.csvParse.inferTypes),
       skipEmptyLines: bool(cp.skipEmptyLines, D.csvParse.skipEmptyLines),
       mode: pick(cp.mode, ["lenient", "strict"] as const, D.csvParse.mode),
       encoding: pick(cp.encoding, ["utf-8", "utf-16le", "windows-1252", "iso-8859-1"] as const, D.csvParse.encoding as "utf-8"),
+      maxWarnings: typeof cp.maxWarnings === "number" && Number.isInteger(cp.maxWarnings) && cp.maxWarnings >= 0 && cp.maxWarnings <= 1_000_000 ? cp.maxWarnings : D.csvParse.maxWarnings,
     },
     csvWrite: {
       delimiter: pick(cw.delimiter, [",", ";", "\t", "|"] as const, D.csvWrite.delimiter),

@@ -3,10 +3,10 @@ import type { CellValue } from "javascript-excel";
 import { CSV_MIME, type CsvParseResult } from "javascript-excel/csv";
 import { download } from "javascript-excel/dom";
 import { useEffect, useId, useState } from "react";
-import { csvTextOf, describeError, formatMs, parseCsvText } from "../lib/engine";
+import { csvTextOf, describeError, formatMs, parseCandidates, parseCsvText } from "../lib/engine";
 import { CSV_SAMPLES } from "../lib/samples";
 import type { CsvParseSettings, CsvWriteSettings, Settings } from "../lib/state";
-import { Button, Card, Fieldset, Select, Status, Toggle } from "./ui";
+import { Button, Card, Fieldset, NumberField, Select, Status, TextField, Toggle } from "./ui";
 import { Issues } from "./WorkbookView";
 import type { RunRecord } from "../App";
 
@@ -22,9 +22,11 @@ export function CsvParseFields({ value, onChange, withEncoding = false }: { valu
   return (
     <>
       <Select label="Delimiter" value={value.delimiter} options={DELIMS} onChange={(v) => onChange({ delimiter: v })} />
+      {value.delimiter === "auto" && <TextField label="Delimiter candidates" hint="auto picks from these, in order; empty = , ; tab |. Example: ; , tab" value={value.delimiterCandidates} error={parseCandidates(value.delimiterCandidates).error} onChange={(v) => onChange({ delimiterCandidates: v })} />}
       <Toggle label="Infer types" hint="numbers, TRUE/FALSE and ISO dates; quoted fields stay text" checked={value.inferTypes} onChange={(v) => onChange({ inferTypes: v })} />
       <Toggle label="Skip empty lines" checked={value.skipEmptyLines} onChange={(v) => onChange({ skipEmptyLines: v })} />
       <Select label="Mode" value={value.mode} options={[["lenient", "lenient: warnings"], ["strict", "strict: throw CSV_MALFORMED"]]} onChange={(v) => onChange({ mode: v })} />
+      <NumberField label="Max warnings" hint="0 = default (1,000); data-loss warnings are always kept" value={value.maxWarnings} min={0} max={1_000_000} onChange={(v) => onChange({ maxWarnings: v })} />
       {withEncoding && (
         <Select
           label="Encoding (without a BOM)"

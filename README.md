@@ -2,11 +2,11 @@
 
 An interactive playground for [javascript-excel](https://www.npmjs.com/package/javascript-excel), the zero-dependency TypeScript engine that reads and writes `.xlsx` and `.csv`. It is a single-page app with no backend: files you open are read in your browser tab and never leave your machine.
 
-It installs the **published** package from npm at an exact version (currently `2.0.0`, the `latest` release), so what you see is what `npm install` gives you.
+It installs the **published** package from npm at an exact version (currently `2.1.0`, the `latest` release), so what you see is what `npm install` gives you.
 
 ## What it shows
 
-- **Read**: open an `.xlsx` or `.csv` (drag and drop, or the built-in sample) and see sheets, cells, styles, merges, freeze panes, autofilter, links and the reader's warnings. Options: styles, formulas, dates as `Date` or serials, rich text, `maxRows`, and the CSV parse options.
+- **Read**: open an `.xlsx` or `.csv` (drag and drop, or the built-in sample) and see sheets, cells, styles, merges, freeze panes, autofilter, links and the reader's warnings. Options: styles, formulas, dates as `Date` or serials, rich text, `rawText`, `maxRows`, and the CSV parse options (including `delimiterCandidates` and `maxWarnings`). Data-loss warnings (`isDataLossWarning`) are marked.
 - **Render model preview**: the grid is drawn from `javascript-excel/render` with `formatCell` from `javascript-excel/format`: displayed text in a chosen locale, concrete colours, resolved border edges, merges, frozen rows, Ctrl/Cmd+arrow navigation, a cell inspector (model cell, formula, link, resolved style), selection stats and TSV/HTML copy.
 - **Write**: edit a `{ columns, data }` dataset as JSON, or an array of them to place several blocks on one sheet with `fromDatasets` (below each other, or side by side with `placement: 'right'`), tune the options (freeze, autofilter, auto width, totals, header fill, banded rows, gap) and compression, preview the sheet, download `.xlsx` or `.csv`, or write and read it back.
 - **CSV**: parse text with delimiter detection, type inference, strict or lenient mode, see typed rows and warnings, and serialise it back with `toCsv` options, including the formula-injection guard.

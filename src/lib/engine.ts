@@ -27,14 +27,35 @@ export const isCsvName = (name: string): boolean => /\.(csv|tsv|txt)$/i.test(nam
 
 export function readOptions(s: ReadSettings): ReadOptions {
   const o: ReadOptions = { styles: s.styles, formulas: s.formulas, dates: s.dates, richText: s.richText };
+  if (s.rawText) o.rawText = true;
   if (s.maxRows > 0) o.maxRows = s.maxRows;
   return o;
 }
 
 export function csvParseOptions(s: CsvParseSettings): CsvParseOptions & { encoding?: string } {
   const o: CsvParseOptions & { encoding?: string } = { delimiter: s.delimiter, inferTypes: s.inferTypes, skipEmptyLines: s.skipEmptyLines, mode: s.mode };
+  const candidates = parseCandidates(s.delimiterCandidates);
+  if (candidates.list.length > 0 && !candidates.error) o.delimiterCandidates = candidates.list;
+  if (s.maxWarnings > 0) o.maxWarnings = s.maxWarnings;
   if (s.encoding !== "utf-8") o.encoding = s.encoding;
   return o;
+}
+
+/**
+ * The delimiterCandidates field: single characters separated by spaces ("tab" is TAB). The library
+ * wants one character each, not CR, LF or the quote, no duplicates; the error says which rule failed.
+ */
+export function parseCandidates(text: string): { list: string[]; error: string | null } {
+  const list = text
+    .split(/ +/)
+    .filter((t) => t !== "")
+    .map((t) => (t.toLowerCase() === "tab" ? "\t" : t));
+  for (const c of list) {
+    if (c.length !== 1) return { list, error: `"${c}" is not a single character (write tab for TAB)` };
+    if (c === '"' || c === "\r" || c === "\n") return { list, error: "A candidate cannot be CR, LF or the quote" };
+  }
+  if (new Set(list).size !== list.length) return { list, error: "Candidates must be unique" };
+  return { list, error: null };
 }
 
 export function csvWriteOptions(s: CsvWriteSettings): CsvWriteOptions {

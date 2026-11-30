@@ -57,6 +57,23 @@ describe("read flow on the built-in sample", () => {
     expect(t.result.warnings.map((w) => w.code)).toContain("ROWS_TRUNCATED");
   });
 
+  it("adds cell.rawText for numbers and dates only with rawText: true", async () => {
+    const find = (rows: unknown[][]) => rows.flat().find((c) => (c as Cell | undefined)?.type === "number") as Cell;
+    const off = await readFile(SAMPLE_XLSX_NAME, await sampleXlsx(), S);
+    expect(find(off.result.workbook.sheets[0]!.rows as unknown[][])).not.toHaveProperty("rawText");
+    const on = await readFile(SAMPLE_XLSX_NAME, await sampleXlsx(), { ...S, read: { ...S.read, rawText: true } });
+    expect(typeof find(on.result.workbook.sheets[0]!.rows as unknown[][]).rawText).toBe("string");
+  });
+
+  it("detects the delimiter from delimiterCandidates and caps warnings", async () => {
+    const p = { ...S.csvParse, delimiterCandidates: "| tab" };
+    const r = await parseCsvText("a|b;c\n1|2;3", p, false);
+    expect(r.result.delimiter).toBe("|");
+    const messy = CSV_SAMPLES.find((c) => c.id === "messy")!.text;
+    const capped = await parseCsvText(messy, { ...S.csvParse, maxWarnings: 1 }, false);
+    expect(capped.result.warnings.length).toBeLessThanOrEqual(3);
+  });
+
   it("reads a CSV file with the CSV options", async () => {
     const blob = new Blob([CSV_SAMPLES[1]!.text]);
     const t = await readFile("prices.csv", blob, S);
