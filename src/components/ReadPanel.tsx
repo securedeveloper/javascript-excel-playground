@@ -118,6 +118,7 @@ export function ReadPanel({ settings, setRead, setCsvParse, onRun, fileInputRef,
               <Toggle label="Formulas" hint="formulas: false keeps cached values only" checked={readSettings.formulas} onChange={(v) => setRead({ formulas: v })} />
               <Select label="Dates" value={readSettings.dates} options={[["date", "date: Date objects"], ["serial", "serial: numbers (exact)"]]} onChange={(v) => setRead({ dates: v })} />
               <Select label="Rich text" value={readSettings.richText} options={[["runs", "runs"], ["plain", "plain"]]} onChange={(v) => setRead({ richText: v })} />
+              <Toggle label="Raw text" hint="rawText: true adds cell.rawText, the stored text of number and date cells" checked={readSettings.rawText} onChange={(v) => setRead({ rawText: v })} />
               <NumberField label="Max rows" hint="0 = all rows" value={readSettings.maxRows} min={0} max={1_048_576} onChange={(v) => setRead({ maxRows: v })} />
               <Select label="Display locale" value={readSettings.locale} options={LOCALES.map((l) => [l, l] as const)} onChange={(v) => setRead({ locale: v })} />
             </Fieldset>

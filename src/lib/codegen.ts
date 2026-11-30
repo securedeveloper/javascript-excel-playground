@@ -33,7 +33,8 @@ export function literal(value: Record<string, unknown>, defaults: Record<string,
 
 function valueLiteral(v: unknown, indent: number): string {
   if (typeof v === "string") return quote(v);
-  if (v && typeof v === "object" && !Array.isArray(v)) return literal(v as Record<string, unknown>, {}, indent);
+  if (Array.isArray(v)) return `[${v.map((x) => valueLiteral(x, indent)).join(", ")}]`;
+  if (v && typeof v === "object") return literal(v as Record<string, unknown>, {}, indent);
   return JSON.stringify(v);
 }
 

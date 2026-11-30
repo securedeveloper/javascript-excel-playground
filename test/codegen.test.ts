@@ -38,8 +38,8 @@ function load(snippet: Snippet): Record<string, (...args: unknown[]) => unknown>
 const variants: Array<[string, Settings]> = [
   ["defaults", BASE],
   ["worker", { ...BASE, worker: true }],
-  ["read options", { ...BASE, read: { ...BASE.read, styles: false, dates: "serial", maxRows: 10, locale: "de-DE" } }],
-  ["csv options", { ...BASE, tab: "csv", csvParse: { ...BASE.csvParse, delimiter: "\t", mode: "strict" }, csvWrite: { ...BASE.csvWrite, delimiter: ";", quote: "all", newline: "\n" } }],
+  ["read options", { ...BASE, read: { ...BASE.read, styles: false, dates: "serial", rawText: true, maxRows: 10, locale: "de-DE" } }],
+  ["csv options", { ...BASE, tab: "csv", csvParse: { ...BASE.csvParse, delimiter: "\t", mode: "strict", delimiterCandidates: "; tab", maxWarnings: 50 }, csvWrite: { ...BASE.csvWrite, delimiter: ";", quote: "all", newline: "\n" } }],
   ["write options", { ...BASE, tab: "write", write: { ...BASE.write, banded: true, headerFill: "", compression: "store", sheetName: "It's mine" } }],
   ...EXAMPLES.map((e) => [`example ${e.id}`, e.apply(BASE)] as [string, Settings]),
 ];

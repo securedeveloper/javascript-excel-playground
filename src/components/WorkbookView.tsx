@@ -1,6 +1,6 @@
 // Shows a workbook: sheet tabs, sheet facts, the render-model grid, the cell
 // inspector and the warnings. Used by the Read and Write tabs.
-import { encodeCell, type CellInput, type ExcelWarning, type Workbook } from "javascript-excel";
+import { encodeCell, isDataLossWarning, type CellInput, type ExcelWarning, type Workbook } from "javascript-excel";
 import { rangeAsHtml, rangeAsTsv, rangeStats, renderCell, sheetExtent, sheetSettings, type RenderSheet } from "javascript-excel/render";
 import { useState } from "react";
 import { MAX_PREVIEW_COLS, MAX_PREVIEW_ROWS, rangeLabel, selectionRange, useRenderSheet, type Selection } from "../lib/grid";
@@ -17,13 +17,16 @@ export function Issues({ warnings }: { warnings: ExcelWarning[] }) {
       {warnings.map((w, i) => (
         <li key={i} className="rounded border border-amber-200 bg-amber-50 px-2 py-1 text-amber-950 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">
           <code className="font-semibold">{w.code}</code>
+          {isDataLossWarning(w) && <span className="ml-1 rounded bg-amber-200 px-1 text-xs font-semibold uppercase dark:bg-amber-800">data loss</span>}
           {(w.sheet || w.ref) && (
             <span className="ml-1 text-amber-900 dark:text-amber-200">
               {w.sheet ?? ""}
               {w.ref ? `${w.sheet ? "!" : ""}${w.ref}` : ""}
             </span>
           )}
+          {w.partKind && <span className="ml-1 text-amber-900 dark:text-amber-200">({w.partKind})</span>}
           <span className="ml-1">{w.message}</span>
+          {w.dropped && <span className="ml-1">({w.dropped.total} dropped, {w.dropped.dataLoss} of them data loss)</span>}
         </li>
       ))}
     </ul>
