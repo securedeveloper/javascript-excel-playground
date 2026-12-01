@@ -1,8 +1,9 @@
 import { cellText, type Cell } from "javascript-excel";
+import { read } from "javascript-excel/read";
 import { formatCell } from "javascript-excel/format";
 import { createRenderSheet, mergeAt, renderCell, sheetSettings } from "javascript-excel/render";
 import { describe, expect, it } from "vitest";
-import { buildSheet, parseCsvText, readFile } from "../src/lib/engine";
+import { buildSheet, describeError, parseCsvText, readFile } from "../src/lib/engine";
 import { CSV_SAMPLES, SAMPLE_DATASET_JSON, SAMPLE_XLSX_NAME, sampleXlsx } from "../src/lib/samples";
 import { defaultSettings } from "../src/lib/state";
 
@@ -72,6 +73,15 @@ describe("read flow on the built-in sample", () => {
     const messy = CSV_SAMPLES.find((c) => c.id === "messy")!.text;
     const capped = await parseCsvText(messy, { ...S.csvParse, maxWarnings: 1 }, false);
     expect(capped.result.warnings.length).toBeLessThanOrEqual(3);
+  });
+
+  it("throws LimitError naming maxSheets and maxItems, which describeError shows", async () => {
+    const bytes = await sampleXlsx();
+    for (const limit of ["maxSheets", "maxItems"] as const) {
+      const err = await read(bytes, { limits: { [limit]: 1 } }).then(() => null, (e: unknown) => e);
+      expect(err).toMatchObject({ name: "LimitError", code: "LIMIT_EXCEEDED", details: { limit } });
+      expect(describeError(err)).toContain("LIMIT_EXCEEDED");
+    }
   });
 
   it("reads a CSV file with the CSV options", async () => {
