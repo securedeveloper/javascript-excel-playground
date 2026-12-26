@@ -123,3 +123,16 @@ export function Fieldset({ legend, children }: { legend: string; children: React
     </fieldset>
   );
 }
+
+/** A native disclosure (<details>), collapsed by default: keyboard and screen readers get it for free. */
+export function Disclosure({ summary, hint, children }: { summary: string; hint?: string; children: ReactNode }) {
+  return (
+    <details className="group mt-2 rounded-md border border-slate-200 dark:border-slate-700">
+      <summary className="cursor-pointer select-none rounded-md px-3 py-2 text-sm font-medium text-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:text-slate-200">{summary}</summary>
+      <div className="px-3 pb-2">
+        {hint && <p className="mb-1 text-xs text-slate-600 dark:text-slate-400">{hint}</p>}
+        {children}
+      </div>
+    </details>
+  );
+}

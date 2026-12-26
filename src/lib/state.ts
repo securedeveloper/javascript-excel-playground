@@ -17,6 +17,18 @@ export interface ReadSettings {
   maxRows: number;
   /** Locale for displayed (number-formatted) text in the grid. */
   locale: string;
+  /** Time zone for dates without one. */
+  dateZone: "local" | "utc";
+  /** Sheets to parse, by name or 0-based index, separated by commas. Empty = all. */
+  sheets: string;
+  /** limits.maxCells; 0 = the library default. */
+  maxCells: number;
+  /** limits.maxColumns; 0 = the library default. */
+  maxColumns: number;
+  /** limits.maxTotalTextLength; 0 = the library default. */
+  maxTotalTextLength: number;
+  /** limits.maxSheets; 0 = the library default. */
+  maxSheets: number;
 }
 
 export interface CsvParseSettings {
@@ -29,6 +41,18 @@ export interface CsvParseSettings {
   encoding: string;
   /** Warnings kept before the cap applies; 0 = the library default (1,000). */
   maxWarnings: number;
+  /** 0 = no limit. */
+  maxRows: number;
+  /** Fields in one record; 0 = the library default. */
+  maxColumns: number;
+  /** Longest field in characters; 0 = the library default. */
+  maxCellTextLength: number;
+  /** false: parse and check every record but keep none. */
+  keepRows: boolean;
+  /** Files only: refuse text with control characters that text files do not contain. */
+  rejectBinary: boolean;
+  /** Files only: largest input in bytes; 0 = no limit. */
+  maxInputBytes: number;
 }
 
 export interface CsvWriteSettings {
@@ -70,8 +94,24 @@ export interface Settings {
 
 export const LOCALES = ["en-US", "en-GB", "de-DE", "fr-FR", "ja-JP"] as const;
 
-export const DEFAULT_READ: ReadSettings = { styles: true, formulas: true, dates: "date", richText: "runs", rawText: false, maxRows: 0, locale: "en-US" };
-export const DEFAULT_CSV_PARSE: CsvParseSettings = { delimiter: "auto", delimiterCandidates: "", inferTypes: true, skipEmptyLines: false, mode: "lenient", encoding: "utf-8", maxWarnings: 0 };
+export const ENCODINGS = ["utf-8", "auto", "utf-16le", "windows-1252", "iso-8859-1"] as const;
+
+export const DEFAULT_READ: ReadSettings = { styles: true, formulas: true, dates: "date", richText: "runs", rawText: false, maxRows: 0, locale: "en-US", dateZone: "local", sheets: "", maxCells: 0, maxColumns: 0, maxTotalTextLength: 0, maxSheets: 0 };
+export const DEFAULT_CSV_PARSE: CsvParseSettings = {
+  delimiter: "auto",
+  delimiterCandidates: "",
+  inferTypes: true,
+  skipEmptyLines: false,
+  mode: "lenient",
+  encoding: "utf-8",
+  maxWarnings: 0,
+  maxRows: 0,
+  maxColumns: 0,
+  maxCellTextLength: 0,
+  keepRows: true,
+  rejectBinary: false,
+  maxInputBytes: 0,
+};
 export const DEFAULT_CSV_WRITE: CsvWriteSettings = { delimiter: ",", newline: "\r\n", quote: "auto", bom: true, escapeFormulas: true };
 export const DEFAULT_WRITE: WriteSettings = {
   sheetName: "Dataset",
@@ -98,6 +138,9 @@ export function defaultSettings(dataset: string, csvText: string): Settings {
     csvText,
   };
 }
+
+/** Largest value a limit field accepts (2^31 - 1). */
+export const MAX_LIMIT = 2_147_483_647;
 
 /** Longest dataset or CSV text kept in a shared URL, in characters. */
 export const MAX_URL_TEXT = 4000;
@@ -145,6 +188,8 @@ export function encodeSettings(settings: Settings, defaults: Settings): string {
 
 const pick = <T>(value: unknown, allowed: readonly T[], fallback: T): T => (allowed.includes(value as T) ? (value as T) : fallback);
 const bool = (value: unknown, fallback: boolean): boolean => (typeof value === "boolean" ? value : fallback);
+/** A whole number in 0..max, else the fallback. */
+const int = (value: unknown, max: number, fallback: number): number => (typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= max ? value : fallback);
 const str = (value: unknown, fallback: string, max = 100_000): string => (typeof value === "string" && value.length <= max ? value : fallback);
 
 /**
@@ -169,7 +214,6 @@ export function decodeSettings(query: string, defaults: Settings): Settings {
   const cw = obj(raw.csvWrite);
   const w = obj(raw.write);
   const D = defaults;
-  const maxRows = typeof r.maxRows === "number" && Number.isInteger(r.maxRows) && r.maxRows >= 0 && r.maxRows <= 1_048_576 ? r.maxRows : D.read.maxRows;
   const fill = typeof w.headerFill === "string" && /^([0-9a-fA-F]{6})?$/.test(w.headerFill) ? w.headerFill.toUpperCase() : D.write.headerFill;
   return {
     tab: pick(params.get("tab"), TABS, D.tab),
@@ -180,8 +224,14 @@ export function decodeSettings(query: string, defaults: Settings): Settings {
       dates: pick(r.dates, ["date", "serial"] as const, D.read.dates),
       richText: pick(r.richText, ["runs", "plain"] as const, D.read.richText),
       rawText: bool(r.rawText, D.read.rawText),
-      maxRows,
+      maxRows: int(r.maxRows, 1_048_576, D.read.maxRows),
       locale: pick(r.locale, LOCALES as readonly string[], D.read.locale),
+      dateZone: pick(r.dateZone, ["local", "utc"] as const, D.read.dateZone),
+      sheets: str(r.sheets, D.read.sheets, 200),
+      maxCells: int(r.maxCells, MAX_LIMIT, D.read.maxCells),
+      maxColumns: int(r.maxColumns, 16_384, D.read.maxColumns),
+      maxTotalTextLength: int(r.maxTotalTextLength, MAX_LIMIT, D.read.maxTotalTextLength),
+      maxSheets: int(r.maxSheets, 10_000, D.read.maxSheets),
     },
     csvParse: {
       delimiter: pick(cp.delimiter, ["auto", ",", ";", "\t", "|"] as const, D.csvParse.delimiter),
@@ -189,8 +239,14 @@ export function decodeSettings(query: string, defaults: Settings): Settings {
       inferTypes: bool(cp.inferTypes, D.csvParse.inferTypes),
       skipEmptyLines: bool(cp.skipEmptyLines, D.csvParse.skipEmptyLines),
       mode: pick(cp.mode, ["lenient", "strict"] as const, D.csvParse.mode),
-      encoding: pick(cp.encoding, ["utf-8", "utf-16le", "windows-1252", "iso-8859-1"] as const, D.csvParse.encoding as "utf-8"),
-      maxWarnings: typeof cp.maxWarnings === "number" && Number.isInteger(cp.maxWarnings) && cp.maxWarnings >= 0 && cp.maxWarnings <= 1_000_000 ? cp.maxWarnings : D.csvParse.maxWarnings,
+      encoding: pick(cp.encoding, ENCODINGS as readonly string[], D.csvParse.encoding),
+      maxWarnings: int(cp.maxWarnings, 1_000_000, D.csvParse.maxWarnings),
+      maxRows: int(cp.maxRows, MAX_LIMIT, D.csvParse.maxRows),
+      maxColumns: int(cp.maxColumns, 1_048_576, D.csvParse.maxColumns),
+      maxCellTextLength: int(cp.maxCellTextLength, MAX_LIMIT, D.csvParse.maxCellTextLength),
+      keepRows: bool(cp.keepRows, D.csvParse.keepRows),
+      rejectBinary: bool(cp.rejectBinary, D.csvParse.rejectBinary),
+      maxInputBytes: int(cp.maxInputBytes, MAX_LIMIT, D.csvParse.maxInputBytes),
     },
     csvWrite: {
       delimiter: pick(cw.delimiter, [",", ";", "\t", "|"] as const, D.csvWrite.delimiter),

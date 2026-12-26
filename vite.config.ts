@@ -13,6 +13,12 @@ const headers = Object.fromEntries(vercel.headers.flatMap((h) => h.headers.map((
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   worker: { format: "es" },
+  // React in its own chunk keeps the app chunk under the 500 kB warning; both load on start.
+  build: {
+    rolldownOptions: {
+      output: { codeSplitting: { groups: [{ name: "react", test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/ }] } },
+    },
+  },
   preview: { headers },
   test: {
     environment: "node",
