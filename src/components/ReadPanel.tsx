@@ -3,10 +3,10 @@ import type { Progress } from "javascript-excel";
 import { useCallback, useEffect, useRef, useState, type Ref } from "react";
 import { describeError, formatBytes, formatMs, isCsvName, readFile, type Loaded } from "../lib/engine";
 import { SAMPLE_XLSX_NAME, sampleXlsx } from "../lib/samples";
-import { LOCALES, type CsvParseSettings, type ReadSettings, type Settings } from "../lib/state";
+import { LOCALES, MAX_LIMIT, type CsvParseSettings, type ReadSettings, type Settings } from "../lib/state";
 import { DropZone } from "./DropZone";
 import { CsvParseFields } from "./CsvPanel";
-import { Button, Card, Fieldset, NumberField, Select, Status, Toggle } from "./ui";
+import { Button, Card, Disclosure, Fieldset, NumberField, Select, Status, TextField, Toggle } from "./ui";
 import { WorkbookView } from "./WorkbookView";
 import type { RunRecord } from "../App";
 
@@ -26,6 +26,20 @@ interface Props {
   /** Kept by the parent, so the file survives switching tabs. */
   source: Source | null;
   setSource: (s: Source) => void;
+}
+
+/** The .xlsx read options added in 2.x, collapsed under "Advanced limits". */
+export function ReadAdvancedFields({ value, onChange }: { value: ReadSettings; onChange: (r: Partial<ReadSettings>) => void }) {
+  return (
+    <Disclosure summary="Advanced limits" hint="For untrusted files. 0 = the library default.">
+      <TextField label="Sheets" hint="names or 0-based indexes, separated by commas; empty = all" value={value.sheets} onChange={(v) => onChange({ sheets: v.slice(0, 200) })} />
+      <Select label="Date zone" value={value.dateZone} options={[["local", "local"], ["utc", "utc"]]} onChange={(v) => onChange({ dateZone: v })} />
+      <NumberField label="Max cells" hint="limits.maxCells" value={value.maxCells} min={0} max={MAX_LIMIT} onChange={(v) => onChange({ maxCells: v })} />
+      <NumberField label="Max columns" hint="limits.maxColumns" value={value.maxColumns} min={0} max={16_384} onChange={(v) => onChange({ maxColumns: v })} />
+      <NumberField label="Max total text length" hint="limits.maxTotalTextLength" value={value.maxTotalTextLength} min={0} max={MAX_LIMIT} onChange={(v) => onChange({ maxTotalTextLength: v })} />
+      <NumberField label="Max sheets" hint="limits.maxSheets" value={value.maxSheets} min={0} max={10_000} onChange={(v) => onChange({ maxSheets: v })} />
+    </Disclosure>
+  );
 }
 
 export function ReadPanel({ settings, setRead, setCsvParse, onRun, fileInputRef, runSignal, source, setSource }: Props) {
@@ -121,6 +135,7 @@ export function ReadPanel({ settings, setRead, setCsvParse, onRun, fileInputRef,
               <Toggle label="Raw text" hint="rawText: true adds cell.rawText, the stored text of number and date cells" checked={readSettings.rawText} onChange={(v) => setRead({ rawText: v })} />
               <NumberField label="Max rows" hint="0 = all rows" value={readSettings.maxRows} min={0} max={1_048_576} onChange={(v) => setRead({ maxRows: v })} />
               <Select label="Display locale" value={readSettings.locale} options={LOCALES.map((l) => [l, l] as const)} onChange={(v) => setRead({ locale: v })} />
+              <ReadAdvancedFields value={readSettings} onChange={setRead} />
             </Fieldset>
             <Fieldset legend=".csv">
               <CsvParseFields value={csvParse} onChange={setCsvParse} withEncoding />

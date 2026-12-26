@@ -5,8 +5,8 @@ import { download } from "javascript-excel/dom";
 import { useEffect, useId, useState } from "react";
 import { csvTextOf, describeError, formatMs, parseCandidates, parseCsvText } from "../lib/engine";
 import { CSV_SAMPLES } from "../lib/samples";
-import type { CsvParseSettings, CsvWriteSettings, Settings } from "../lib/state";
-import { Button, Card, Fieldset, NumberField, Select, Status, TextField, Toggle } from "./ui";
+import { MAX_LIMIT, type CsvParseSettings, type CsvWriteSettings, type Settings } from "../lib/state";
+import { Button, Card, Disclosure, Fieldset, NumberField, Select, Status, TextField, Toggle } from "./ui";
 import { Issues } from "./WorkbookView";
 import type { RunRecord } from "../App";
 
@@ -33,6 +33,7 @@ export function CsvParseFields({ value, onChange, withEncoding = false }: { valu
           value={value.encoding}
           options={[
             ["utf-8", "UTF-8"],
+            ["auto", "auto: UTF-8, else Windows-1252"],
             ["utf-16le", "UTF-16LE"],
             ["windows-1252", "Windows-1252"],
             ["iso-8859-1", "ISO-8859-1"],
@@ -40,6 +41,18 @@ export function CsvParseFields({ value, onChange, withEncoding = false }: { valu
           onChange={(v) => onChange({ encoding: v })}
         />
       )}
+      <Disclosure summary="Advanced limits" hint="For untrusted files. 0 = the library default.">
+        <NumberField label="Max rows" hint="stop after this many rows (CSV_ROWS_TRUNCATED); 0 = all" value={value.maxRows} min={0} max={MAX_LIMIT} onChange={(v) => onChange({ maxRows: v })} />
+        <NumberField label="Max columns" hint="fields in one record; more throws LIMIT_EXCEEDED" value={value.maxColumns} min={0} max={1_048_576} onChange={(v) => onChange({ maxColumns: v })} />
+        <NumberField label="Max cell text length" hint="longest field, in characters" value={value.maxCellTextLength} min={0} max={MAX_LIMIT} onChange={(v) => onChange({ maxCellTextLength: v })} />
+        <Toggle label="Keep rows" hint="keepRows: false checks every record but keeps none" checked={value.keepRows} onChange={(v) => onChange({ keepRows: v })} />
+        {withEncoding && (
+          <>
+            <Toggle label="Reject binary" hint="rejectBinary: control characters throw CSV_BINARY_INPUT" checked={value.rejectBinary} onChange={(v) => onChange({ rejectBinary: v })} />
+            <NumberField label="Max input bytes" hint="largest file; 0 = no limit" value={value.maxInputBytes} min={0} max={MAX_LIMIT} onChange={(v) => onChange({ maxInputBytes: v })} />
+          </>
+        )}
+      </Disclosure>
     </>
   );
 }

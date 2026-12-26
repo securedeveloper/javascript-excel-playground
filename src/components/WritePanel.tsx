@@ -63,7 +63,7 @@ export function WritePanel({ settings, setWrite, setDataset, onRun, runSignal }:
     if (!built.ok) return;
     try {
       const started = performance.now();
-      const blob = toCsvBlob(built.result.sheet, csvWriteOptions(settings.csvWrite));
+      const blob = toCsvBlob(built.result.sheet, csvWriteOptions(settings.csvWrite, "toCsvBlob"));
       const ms = performance.now() - started;
       download(blob, "dataset.csv");
       setStatus({ kind: "ok", text: `Wrote dataset.csv (${formatBytes(blob.size)}) in ${formatMs(ms)}, with the CSV tab's write options.` });

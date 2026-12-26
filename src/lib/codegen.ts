@@ -1,6 +1,8 @@
 // Generates the code that reproduces the playground's current settings.
-import { csvParseOptions, csvWriteOptions, readOptions } from "./engine";
-import { DEFAULT_CSV_PARSE, DEFAULT_CSV_WRITE, DEFAULT_READ, type Settings } from "./state";
+// The options come from the same builders the playground calls (engine.ts), which leave out the
+// library defaults, so the code is printed from exactly the object the page runs with.
+import { csvParseOptions, csvTextOptions, csvWriteOptions, readOptions } from "./engine";
+import type { Settings } from "./state";
 
 export const PACKAGE = "javascript-excel";
 
@@ -21,9 +23,9 @@ export function installCommand(pm: PackageManager, version: string): string {
   }
 }
 
-/** A JS literal for an options object, leaving out keys equal to `defaults`. */
-export function literal(value: Record<string, unknown>, defaults: Record<string, unknown> = {}, indent = 0): string {
-  const entries = Object.entries(value).filter(([k, v]) => v !== undefined && v !== defaults[k]);
+/** A JS literal for an options object (undefined keys left out), indented for a line at `indent` levels. */
+export function literal(value: object, indent = 0): string {
+  const entries = Object.entries(value).filter(([, v]) => v !== undefined);
   if (entries.length === 0) return "{}";
   const pad = "  ".repeat(indent + 1);
   const end = "  ".repeat(indent);
@@ -34,7 +36,7 @@ export function literal(value: Record<string, unknown>, defaults: Record<string,
 function valueLiteral(v: unknown, indent: number): string {
   if (typeof v === "string") return quote(v);
   if (Array.isArray(v)) return `[${v.map((x) => valueLiteral(x, indent)).join(", ")}]`;
-  if (v && typeof v === "object") return literal(v as Record<string, unknown>, {}, indent);
+  if (v && typeof v === "object") return literal(v, indent);
   return JSON.stringify(v);
 }
 
@@ -42,6 +44,9 @@ function valueLiteral(v: unknown, indent: number): string {
 export function quote(s: string): string {
   return `'${s.replace(/\\/g, "\\\\").replace(/'/g, "\\'").replace(/\r/g, "\\r").replace(/\n/g, "\\n").replace(/\t/g, "\\t")}'`;
 }
+
+/** Option literals in the snippets sit on lines one level deep, inside a function. */
+const BODY = 1;
 
 /** `(arg)` or `(arg, { ... })` when options differ from the defaults. */
 function call(fn: string, arg: string, opts: string): string {
@@ -67,7 +72,7 @@ export interface Snippet {
 /** Code for the Read tab: open a user's .xlsx (or .csv) and walk the result. */
 export function readSnippet(s: Settings, fileKind: "xlsx" | "csv" = "xlsx"): Snippet {
   if (fileKind === "csv") {
-    const opts = literal(csvParseOptions(s.csvParse) as Record<string, unknown>, { ...DEFAULT_CSV_PARSE } as Record<string, unknown>);
+    const opts = literal(csvParseOptions(s.csvParse), BODY);
     const body = s.worker
       ? `${WORKER_CLIENT}
 
@@ -89,7 +94,7 @@ export async function openCsv(file: File) {
 `;
     return { files: [...(s.worker ? [{ name: "excel.worker.ts", code: WORKER_FILE }] : []), { name: "open-csv.ts", code: body }] };
   }
-  const opts = literal(readOptions(s.read) as Record<string, unknown>, { ...DEFAULT_READ } as Record<string, unknown>);
+  const opts = literal(readOptions(s.read), BODY);
   const imports = s.worker
     ? `${WORKER_CLIENT}
 import { formatCell } from 'javascript-excel/format';
@@ -151,7 +156,7 @@ import { download } from 'javascript-excel/dom';`;
     ? `  const bytes = await excel.write({ sheets: [sheet] }${writeOpts});
   download(bytes, 'dataset.xlsx');`
     : `  download(await toBlob({ sheets: [sheet] }${writeOpts}), 'dataset.xlsx');`;
-  const csvOpts = literal(csvWriteOptions(s.csvWrite) as Record<string, unknown>, { ...DEFAULT_CSV_WRITE } as Record<string, unknown>);
+  const csvOpts = literal(csvWriteOptions(s.csvWrite, "toCsvBlob"), BODY);
   const body = `${imports}
 
 ${w.banded ? "const stripe = { fill: 'F2F2F2' };\n\n" : ""}${
@@ -183,10 +188,8 @@ export function isBlockArray(json: string): boolean {
 
 /** Code for the CSV tab: parse text, then write it back with the chosen options. */
 export function csvSnippet(s: Settings): Snippet {
-  const { encoding: _enc, ...parse } = csvParseOptions(s.csvParse);
-  void _enc;
-  const parseOpts = literal(parse as Record<string, unknown>, { ...DEFAULT_CSV_PARSE } as Record<string, unknown>);
-  const writeOpts = literal(csvWriteOptions(s.csvWrite) as Record<string, unknown>, { ...DEFAULT_CSV_WRITE, bom: false } as Record<string, unknown>);
+  const parseOpts = literal(csvTextOptions(s.csvParse), BODY);
+  const writeOpts = literal(csvWriteOptions(s.csvWrite, "toCsv"), BODY);
   const body = s.worker
     ? `${WORKER_CLIENT}
 

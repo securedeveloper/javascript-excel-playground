@@ -1,6 +1,6 @@
 // Calls into javascript-excel, on the main thread or in a Web Worker, timed.
 import { fromDataset, fromDatasets, isExcelError, toUint8Array, type CellInput, type Dataset, type DatasetBlock, type DatasetOptions, type ExcelWarning, type Progress, type Sheet, type Style, type Workbook } from "javascript-excel";
-import { parseCsv, readCsv, toCsv, type CsvParseOptions, type CsvParseResult, type CsvWriteOptions } from "javascript-excel/csv";
+import { parseCsv, readCsv, toCsv, type CsvParseOptions, type CsvParseResult, type CsvReadOptions, type CsvWriteOptions } from "javascript-excel/csv";
 import { read, type ReadOptions } from "javascript-excel/read";
 import { createWorkerClient, type WorkerClient } from "javascript-excel/worker";
 import type { CsvParseSettings, CsvWriteSettings, ReadSettings, WriteSettings } from "./state";
@@ -25,19 +25,62 @@ async function timed<T>(useWorker: boolean, run: () => Promise<T>): Promise<Time
 
 export const isCsvName = (name: string): boolean => /\.(csv|tsv|txt)$/i.test(name);
 
+// The option builders below are the single source for both the playground's own calls and the
+// generated code: each returns only what differs from the LIBRARY defaults (not the playground's),
+// and the code generator prints the returned object as it is.
+
 export function readOptions(s: ReadSettings): ReadOptions {
-  const o: ReadOptions = { styles: s.styles, formulas: s.formulas, dates: s.dates, richText: s.richText };
+  const o: ReadOptions = {};
+  const sheets = parseSheets(s.sheets);
+  if (sheets.length > 0) o.sheets = sheets;
+  if (!s.styles) o.styles = false;
+  if (!s.formulas) o.formulas = false;
+  if (s.dates !== "date") o.dates = s.dates;
+  if (s.dateZone !== "local") o.dateZone = s.dateZone;
+  if (s.richText !== "runs") o.richText = s.richText;
   if (s.rawText) o.rawText = true;
   if (s.maxRows > 0) o.maxRows = s.maxRows;
+  const limits: NonNullable<ReadOptions["limits"]> = {};
+  if (s.maxCells > 0) limits.maxCells = s.maxCells;
+  if (s.maxColumns > 0) limits.maxColumns = s.maxColumns;
+  if (s.maxTotalTextLength > 0) limits.maxTotalTextLength = s.maxTotalTextLength;
+  if (s.maxSheets > 0) limits.maxSheets = s.maxSheets;
+  if (Object.keys(limits).length > 0) o.limits = limits;
   return o;
 }
 
-export function csvParseOptions(s: CsvParseSettings): CsvParseOptions & { encoding?: string } {
-  const o: CsvParseOptions & { encoding?: string } = { delimiter: s.delimiter, inferTypes: s.inferTypes, skipEmptyLines: s.skipEmptyLines, mode: s.mode };
+/** The sheets field: names or 0-based indexes separated by commas; a whole number is an index. */
+export function parseSheets(text: string): Array<string | number> {
+  return text
+    .split(",")
+    .map((t) => t.trim())
+    .filter((t) => t !== "")
+    .map((t) => (/^\d+$/.test(t) ? Number(t) : t));
+}
+
+/** Options for parsing CSV text (parseCsv): no byte-level options, the text is already decoded. */
+export function csvTextOptions(s: CsvParseSettings): CsvParseOptions {
+  const o: CsvParseOptions = {};
+  if (s.delimiter !== "auto") o.delimiter = s.delimiter;
   const candidates = parseCandidates(s.delimiterCandidates);
   if (candidates.list.length > 0 && !candidates.error) o.delimiterCandidates = candidates.list;
+  if (s.inferTypes) o.inferTypes = true;
+  if (s.skipEmptyLines) o.skipEmptyLines = true;
+  if (s.mode !== "lenient") o.mode = s.mode;
+  if (s.maxRows > 0) o.maxRows = s.maxRows;
+  if (s.maxColumns > 0) o.maxColumns = s.maxColumns;
+  if (s.maxCellTextLength > 0) o.maxCellTextLength = s.maxCellTextLength;
   if (s.maxWarnings > 0) o.maxWarnings = s.maxWarnings;
+  if (!s.keepRows) o.keepRows = false;
+  return o;
+}
+
+/** Options for reading a CSV file (readCsv): the text options plus the byte-level ones. */
+export function csvParseOptions(s: CsvParseSettings): CsvReadOptions {
+  const o: CsvReadOptions = csvTextOptions(s);
   if (s.encoding !== "utf-8") o.encoding = s.encoding;
+  if (s.rejectBinary) o.rejectBinary = true;
+  if (s.maxInputBytes > 0) o.maxInputBytes = s.maxInputBytes;
   return o;
 }
 
@@ -58,8 +101,15 @@ export function parseCandidates(text: string): { list: string[]; error: string |
   return { list, error: null };
 }
 
-export function csvWriteOptions(s: CsvWriteSettings): CsvWriteOptions {
-  return { delimiter: s.delimiter, newline: s.newline, quote: s.quote, bom: s.bom, escapeFormulas: s.escapeFormulas };
+/** Options for `toCsv` or `toCsvBlob`, which differ only in their `bom` default (false and true). */
+export function csvWriteOptions(s: CsvWriteSettings, target: "toCsv" | "toCsvBlob"): CsvWriteOptions {
+  const o: CsvWriteOptions = {};
+  if (s.delimiter !== ",") o.delimiter = s.delimiter;
+  if (s.newline !== "\r\n") o.newline = s.newline;
+  if (s.quote !== "auto") o.quote = s.quote;
+  if (s.bom !== (target === "toCsvBlob")) o.bom = s.bom;
+  if (!s.escapeFormulas) o.escapeFormulas = false;
+  return o;
 }
 
 export interface Loaded {
@@ -108,13 +158,12 @@ function sheetNameFor(file: string): string {
 
 /** Parses CSV text synchronously (main thread) or in the worker. */
 export function parseCsvText(text: string, s: CsvParseSettings, useWorker: boolean): Promise<Timed<CsvParseResult>> {
-  const { encoding: _encoding, ...opts } = csvParseOptions(s);
-  void _encoding; // text is already decoded
+  const opts = csvTextOptions(s);
   return timed(useWorker, async () => (useWorker ? worker().parseCsv(text, opts) : parseCsv(text, opts)));
 }
 
 export function csvTextOf(rows: CellInput[][], s: CsvWriteSettings, useWorker: boolean): Promise<Timed<string>> {
-  const opts = csvWriteOptions(s);
+  const opts = csvWriteOptions(s, "toCsv");
   return timed(useWorker, async () => (useWorker ? worker().toCsv(rows, opts) : toCsv(rows, opts)));
 }
 

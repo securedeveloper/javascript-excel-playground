@@ -13,6 +13,13 @@ describe("URL state", () => {
     expect(decodeSettings(q, D)).toEqual(s);
   });
 
+  it("round-trips the advanced limits and rejects bad values", () => {
+    const s = { ...D, read: { ...D.read, dateZone: "utc" as const, sheets: "Sales, 2", maxCells: 5000, maxColumns: 64, maxTotalTextLength: 1000, maxSheets: 3 }, csvParse: { ...D.csvParse, encoding: "auto", maxRows: 10, maxColumns: 256, maxCellTextLength: 4096, keepRows: false, rejectBinary: true, maxInputBytes: 1024 } };
+    expect(decodeSettings(encodeSettings(s, D), D)).toEqual(s);
+    const evil = btoa(JSON.stringify({ read: { dateZone: "mars", sheets: 5, maxCells: -1, maxColumns: 20_000, maxSheets: 1.5 }, csvParse: { encoding: "utf-7", maxRows: "9", keepRows: "no", maxInputBytes: 2 ** 40 } }));
+    expect(decodeSettings(`s=${evil}`, D)).toEqual(D);
+  });
+
   it("leaves long texts out of the URL", () => {
     const s = { ...D, dataset: "x".repeat(MAX_URL_TEXT + 1) };
     expect(decodeSettings(encodeSettings(s, D), D).dataset).toBe(D.dataset);
